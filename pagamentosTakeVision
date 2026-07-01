@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreelancerPay</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f1117;--surf:#1a1d27;--brd:#2a2d3e;--pri:#6c63ff;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--txt:#e2e8f0;--muted:#94a3b8}
+body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--txt);display:flex;min-height:100vh}
+.sidebar{width:220px;background:var(--surf);border-right:1px solid var(--brd);padding:24px 0;display:flex;flex-direction:column;flex-shrink:0}
+.logo{padding:0 20px 24px;font-size:18px;font-weight:700;color:var(--pri);border-bottom:1px solid var(--brd);margin-bottom:12px}
+.nav-item{padding:11px 20px;cursor:pointer;color:var(--muted);transition:.2s;display:flex;align-items:center;gap:10px;border-left:3px solid transparent;font-size:14px}
+.nav-item:hover{color:var(--txt);background:rgba(108,99,255,.1)}
+.nav-item.active{color:var(--pri);border-left-color:var(--pri);background:rgba(108,99,255,.1)}
+.main{flex:1;padding:32px;overflow-y:auto}
+.page{display:none}.page.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:32px}
+.card{background:var(--surf);border:1px solid var(--brd);border-radius:12px;padding:20px}
+.card-label{color:var(--muted);font-size:13px;margin-bottom:8px}
+.card-value{font-size:26px;font-weight:700}
+.card.err .card-value{color:var(--err)}.card.warn .card-value{color:var(--warn)}.card.ok .card-value{color:var(--ok)}
+.tw{background:var(--surf);border:1px solid var(--brd);border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse}
+th{padding:11px 16px;text-align:left;font-size:11px;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--brd)}
+td{padding:11px 16px;border-bottom:1px solid var(--brd);font-size:14px}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.02)}
+.badge{padding:3px 10px;border-radius:20px;font-size:12px;font-weight:500}
+.badge.pago{background:rgba(34,197,94,.15);color:var(--ok)}
+.badge.pendente{background:rgba(245,158,11,.15);color:var(--warn)}
+.badge.atrasado{background:rgba(239,68,68,.15);color:var(--err)}
+.filters{display:flex;gap:8px;margin-bottom:18px;align-items:center;flex-wrap:wrap}
+.fb{padding:6px 14px;border-radius:8px;border:1px solid var(--brd);background:transparent;color:var(--muted);cursor:pointer;font-size:13px;transition:.2s}
+.fb:hover,.fb.active{background:var(--pri);color:#fff;border-color:var(--pri)}
+.srch{padding:8px 13px;border-radius:8px;border:1px solid var(--brd);background:var(--surf);color:var(--txt);font-size:13px;margin-left:auto;width:220px}
+.srch:focus{outline:none;border-color:var(--pri)}
+.btn{padding:8px 18px;border-radius:8px;border:none;cursor:pointer;font-size:14px;font-weight:500;transition:.2s}
+.bp{background:var(--pri);color:#fff}.bp:hover{opacity:.85}
+.bsm{padding:4px 11px;font-size:12px;border-radius:6px;border:none;cursor:pointer;transition:.2s}
+.bok{background:rgba(34,197,94,.15);color:var(--ok);border:1px solid rgba(34,197,94,.3)}
+.bok:hover{background:rgba(34,197,94,.3)}
+.berr{background:rgba(239,68,68,.15);color:var(--err);border:1px solid rgba(239,68,68,.3)}
+.berr:hover{background:rgba(239,68,68,.3)}
+.bedit{background:rgba(108,99,255,.15);color:var(--pri);border:1px solid rgba(108,99,255,.3)}
+.bedit:hover{background:rgba(108,99,255,.3)}
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:100;align-items:center;justify-content:center}
+.overlay.open{display:flex}
+.modal{background:var(--surf);border:1px solid var(--brd);border-radius:16px;padding:28px;width:520px;max-width:95vw;max-height:90vh;overflow-y:auto}
+.modal h3{margin-bottom:20px;font-size:18px}
+.fg{margin-bottom:15px}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+input,select{width:100%;padding:9px 12px;border-radius:8px;border:1px solid var(--brd);background:var(--bg);color:var(--txt);font-size:14px}
+input:focus,select:focus{outline:none;border-color:var(--pri)}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fr3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.ma{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.bc{background:transparent;border:1px solid var(--brd);color:var(--muted);padding:8px 18px;border-radius:8px;cursor:pointer;font-size:14px}
+h2{font-size:22px;margin-bottom:24px}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.ph h2{margin:0}
+.empty{text-align:center;padding:48px;color:var(--muted)}
+.ld{text-align:center;padding:32px;color:var(--muted)}
+.flc{background:var(--surf);border:1px solid var(--brd);border-radius:12px;padding:16px 20px;margin-bottom:10px;cursor:pointer;transition:border-color .2s}
+.flc:hover{border-color:var(--pri)}
+.fln{font-weight:600;margin-bottom:5px}
+.flm{font-size:13px;color:var(--muted);display:flex;gap:16px;flex-wrap:wrap}
+.fld{display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--brd)}
+.fld.open{display:block}
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surf);border:1px solid var(--brd);border-radius:10px;padding:12px 20px;font-size:14px;z-index:200;display:none;gap:8px;align-items:center}
+.toast.show{display:flex}
+.toast.ok{border-color:var(--ok);color:var(--ok)}
+.toast.er{border-color:var(--err);color:var(--err)}
+/* Calc de diárias */
+.diarias-box{background:rgba(108,99,255,.08);border:1px solid rgba(108,99,255,.25);border-radius:10px;padding:14px 16px;margin-bottom:15px}
+.diarias-box label{color:var(--pri);font-weight:600;margin-bottom:10px;display:block}
+.diarias-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.diarias-row input{width:80px;text-align:center}
+.diarias-preview{font-size:13px;color:var(--muted);margin-top:8px}
+.diarias-preview strong{color:var(--ok)}
+.diarias-apply{padding:6px 14px;border-radius:8px;border:none;background:var(--pri);color:#fff;cursor:pointer;font-size:13px;font-weight:500}
+.diarias-apply:hover{opacity:.85}
+</style>
+</head>
+<body>
+
+<nav class="sidebar">
+  <div class="logo">🎬 FreelancerPay</div>
+  <div class="nav-item active" data-page="dashboard" onclick="nav(this)">📊 Dashboard</div>
+  <div class="nav-item" data-page="pagamentos" onclick="nav(this)">💸 Pagamentos</div>
+  <div class="nav-item" data-page="freelancers" onclick="nav(this)">👥 Freelancers</div>
+</nav>
+
+<main class="main">
+  <!-- Dashboard -->
+  <div class="page active" id="page-dashboard">
+    <h2>Dashboard</h2>
+    <div class="cards">
+      <div class="card err"><div class="card-label">🔴 Total Atrasado</div><div class="card-value" id="c-atrasado">—</div></div>
+      <div class="card warn"><div class="card-label">🟡 Total Pendente</div><div class="card-value" id="c-pendente">—</div></div>
+      <div class="card ok"><div class="card-label">🟢 Total Pago</div><div class="card-value" id="c-pago">—</div></div>
+    </div>
+    <div class="ph"><h3 style="font-size:15px;color:var(--muted);font-weight:500">Pagamentos recentes</h3></div>
+    <div class="tw"><table>
+      <thead><tr><th>Freelancer</th><th>Projeto</th><th>Valor</th><th>Diárias</th><th>Vencimento</th><th>Status</th></tr></thead>
+      <tbody id="dash-tb"><tr><td colspan="6" class="ld">Carregando...</td></tr></tbody>
+    </table></div>
+  </div>
+
+  <!-- Pagamentos -->
+  <div class="page" id="page-pagamentos">
+    <div class="ph">
+      <h2>Pagamentos</h2>
+      <button class="btn bp" onclick="openModal()">+ Novo Pagamento</button>
+    </div>
+    <div class="filters">
+      <button class="fb active" onclick="setFilter('todos',this)">Todos</button>
+      <button class="fb" onclick="setFilter('pendente',this)">Pendente</button>
+      <button class="fb" onclick="setFilter('atrasado',this)">Atrasado</button>
+      <button class="fb" onclick="setFilter('pago',this)">Pago</button>
+      <input class="srch" type="text" placeholder="Buscar freelancer ou projeto..." oninput="filterTable(this.value)">
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Freelancer</th><th>Projeto</th><th>Valor/dia</th><th>Diárias</th><th>Total</th><th>Vencimento</th><th>Pago em</th><th>Status</th><th>Ações</th></tr></thead>
+      <tbody id="pag-tb"><tr><td colspan="9" class="ld">Carregando...</td></tr></tbody>
+    </table></div>
+  </div>
+
+  <!-- Freelancers -->
+  <div class="page" id="page-freelancers">
+    <h2>Freelancers <span style="font-size:13px;color:var(--muted);font-weight:400">(sincronizado com Take Vision)</span></h2>
+    <input class="srch" style="width:100%;margin-bottom:18px" type="text" placeholder="Buscar freelancer..." oninput="filterFL(this.value)">
+    <div id="fl-list"><div class="ld">Carregando...</div></div>
+  </div>
+</main>
+
+<!-- Modal -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 id="modal-title">Novo Pagamento</h3>
+    <input type="hidden" id="f-id">
+
+    <div class="fg"><label>Freelancer</label><select id="f-fl"></select></div>
+    <div class="fg"><label>Projeto / Serviço</label><input type="text" id="f-proj" placeholder="Ex: Filmagem casamento Silva"></div>
+
+    <!-- Calculadora de diárias -->
+    <div class="diarias-box">
+      <label>🗓 Calculadora de diárias</label>
+      <div class="diarias-row">
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Valor por dia (R$)</div>
+          <input type="number" id="d-diaria" placeholder="0,00" step="0.01" min="0" oninput="calcDiarias()">
+        </div>
+        <div style="font-size:20px;color:var(--muted);margin-top:16px">×</div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px">Nº de diárias</div>
+          <input type="number" id="d-qtd" placeholder="1" min="1" value="1" oninput="calcDiarias()">
+        </div>
+        <div style="margin-top:16px">
+          <button class="diarias-apply" onclick="aplicarDiarias()">Aplicar →</button>
+        </div>
+      </div>
+      <div class="diarias-preview" id="d-preview" style="display:none"></div>
+    </div>
+
+    <div class="fr3">
+      <div class="fg"><label>Valor total (R$)</label><input type="number" id="f-val" placeholder="0.00" step="0.01" min="0" oninput="limparDiariasHighlight()"></div>
+      <div class="fg"><label>Diárias aplicadas</label><input type="number" id="f-diarias" placeholder="—" min="0" readonly style="opacity:.6;cursor:not-allowed"></div>
+      <div class="fg"><label>Status</label>
+        <select id="f-status">
+          <option value="pendente">Pendente</option>
+          <option value="atrasado">Atrasado</option>
+          <option value="pago">Pago</option>
+        </select>
+      </div>
+    </div>
+    <div class="fr">
+      <div class="fg"><label>Vencimento</label><input type="date" id="f-venc"></div>
+      <div class="fg"><label>Data de Pagamento</label><input type="date" id="f-pgto"></div>
+    </div>
+    <div class="ma">
+      <button class="bc" onclick="closeModal()">Cancelar</button>
+      <button class="btn bp" onclick="save()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const {createClient} = supabase;
+// Mesmo banco do Take Vision Imagem
+const sb = createClient(
+  'https://wikmeymvknuujbnwmfjx.supabase.co',
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Indpa21leW12a251dWpibndtZmp4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzYyNzI5MDEsImV4cCI6MjA5MTg0ODkwMX0.GaOJArnrhjsJ2gCs0dLNGvaLuIuekINW1VNfmdPdIgU'
+);
+
+let pags=[], fls=[], curFilter='todos', curSrch='';
+
+// Nav
+function nav(el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+el.dataset.page).classList.add('active');
+  el.classList.add('active');
+  if(el.dataset.page==='freelancers') renderFL();
+}
+
+// Utils
+const brl = v => 'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmtD = d => d ? new Date(d+'T00:00:00').toLocaleDateString('pt-BR') : '—';
+const bdg = s => `<span class="badge ${s}">${s[0].toUpperCase()+s.slice(1)}</span>`;
+const flN = id => fls.find(f=>f.id===id)?.nome || '—';
+const totalPag = p => {
+  const val = Number(p.valor||0);
+  const dias = Number(p.diarias||0);
+  // Se diárias > 0, valor já foi salvo como total (valor_diaria * diarias)
+  return val;
+};
+
+function toast(msg, ok=true){
+  const t=document.getElementById('toast');
+  t.textContent=(ok?'✅ ':'❌ ')+msg;
+  t.className='toast show '+(ok?'ok':'er');
+  setTimeout(()=>t.className='toast',3000);
+}
+
+// Load — freelancers são os mesmos do Take Vision
+async function load(){
+  const [{data:f},{data:p}] = await Promise.all([
+    sb.from('freelancers').select('id,nome,telefone,rg').order('nome'),
+    sb.from('pagamentos').select('*').order('criado_em',{ascending:false})
+  ]);
+  fls=f||[]; pags=p||[];
+  renderDash(); renderPags();
+  document.getElementById('f-fl').innerHTML=
+    fls.map(f=>`<option value="${f.id}">${f.nome}</option>`).join('');
+}
+
+// Dashboard
+function renderDash(){
+  const sum=(st)=>pags.filter(p=>p.status===st).reduce((s,p)=>s+Number(p.valor),0);
+  document.getElementById('c-atrasado').textContent=brl(sum('atrasado'));
+  document.getElementById('c-pendente').textContent=brl(sum('pendente'));
+  document.getElementById('c-pago').textContent=brl(sum('pago'));
+  const rec=pags.slice(0,10);
+  document.getElementById('dash-tb').innerHTML=rec.length
+    ? rec.map(p=>`<tr>
+        <td>${flN(p.freelancer_id)}</td>
+        <td>${p.projeto}</td>
+        <td>${brl(p.valor)}</td>
+        <td style="color:var(--pri)">${p.diarias>1?p.diarias+'×':'—'}</td>
+        <td>${fmtD(p.data_vencimento)}</td>
+        <td>${bdg(p.status)}</td>
+      </tr>`).join('')
+    : '<tr><td colspan="6" class="empty">Nenhum pagamento cadastrado ainda.</td></tr>';
+}
+
+// Pagamentos
+function renderPags(){
+  let data=[...pags];
+  if(curFilter!=='todos') data=data.filter(p=>p.status===curFilter);
+  if(curSrch) data=data.filter(p=>
+    flN(p.freelancer_id).toLowerCase().includes(curSrch)||
+    p.projeto.toLowerCase().includes(curSrch)
+  );
+  document.getElementById('pag-tb').innerHTML=data.length
+    ? data.map(p=>{
+        const dias=Number(p.diarias||0);
+        const valDia=dias>1?brl(Number(p.valor)/dias):'—';
+        return `<tr>
+          <td>${flN(p.freelancer_id)}</td>
+          <td>${p.projeto}</td>
+          <td style="color:var(--muted)">${valDia}</td>
+          <td style="color:var(--pri);font-weight:600">${dias>1?dias+'×':'—'}</td>
+          <td style="font-weight:600">${brl(p.valor)}</td>
+          <td>${fmtD(p.data_vencimento)}</td>
+          <td>${fmtD(p.data_pagamento)}</td>
+          <td>${bdg(p.status)}</td>
+          <td style="display:flex;gap:5px;flex-wrap:wrap">
+            ${p.status!=='pago'?`<button class="bsm bok" onclick="markPago('${p.id}')">✓ Pago</button>`:''}
+            <button class="bsm bedit" onclick="editPag('${p.id}')">✎ Editar</button>
+            <button class="bsm berr" onclick="delPag('${p.id}')">✕</button>
+          </td>
+        </tr>`;
+      }).join('')
+    : '<tr><td colspan="9" class="empty">Nenhum resultado encontrado.</td></tr>';
+}
+
+function setFilter(f,el){
+  curFilter=f;
+  document.querySelectorAll('.fb').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderPags();
+}
+function filterTable(v){curSrch=v.toLowerCase();renderPags();}
+
+// Freelancers (compartilhados com Take Vision)
+function renderFL(srch=''){
+  const list=document.getElementById('fl-list');
+  const filtered=srch?fls.filter(f=>f.nome.toLowerCase().includes(srch)):fls;
+  if(!filtered.length){list.innerHTML='<div class="empty">Nenhum freelancer encontrado.</div>';return;}
+  list.innerHTML=filtered.map(f=>{
+    const fp=pags.filter(p=>p.freelancer_id===f.id);
+    const devido=fp.filter(p=>p.status!=='pago').reduce((s,p)=>s+Number(p.valor),0);
+    const pago=fp.filter(p=>p.status==='pago').reduce((s,p)=>s+Number(p.valor),0);
+    return `<div class="flc" onclick="toggleFL('fld-${f.id}')">
+      <div class="fln">${f.nome}</div>
+      <div class="flm">
+        <span>📱 ${f.telefone||'—'}</span>
+        <span>🪪 RG: ${f.rg||'—'}</span>
+        <span style="color:var(--warn)">⏳ Devido: <b>${brl(devido)}</b></span>
+        <span style="color:var(--ok)">✅ Pago: <b>${brl(pago)}</b></span>
+        <span style="color:var(--muted)">${fp.length} projeto(s)</span>
+      </div>
+      <div class="fld" id="fld-${f.id}">
+        ${fp.length?`<table style="width:100%">
+          <thead><tr><th>Projeto</th><th>Total</th><th>Diárias</th><th>Vencimento</th><th>Pago em</th><th>Status</th></tr></thead>
+          <tbody>${fp.map(p=>`<tr>
+            <td>${p.projeto}</td>
+            <td>${brl(p.valor)}</td>
+            <td style="color:var(--pri)">${Number(p.diarias)>1?p.diarias+'×':'—'}</td>
+            <td>${fmtD(p.data_vencimento)}</td>
+            <td>${fmtD(p.data_pagamento)}</td>
+            <td>${bdg(p.status)}</td>
+          </tr>`).join('')}</tbody>
+        </table>`:'<p style="color:var(--muted);font-size:13px;padding:4px 0">Nenhum pagamento registrado.</p>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+function toggleFL(id){document.getElementById(id)?.classList.toggle('open');}
+function filterFL(v){renderFL(v.toLowerCase());}
+
+// ── CALCULADORA DE DIÁRIAS ────────────────────────────
+function calcDiarias(){
+  const diaria=parseFloat(document.getElementById('d-diaria').value)||0;
+  const qtd=parseInt(document.getElementById('d-qtd').value)||1;
+  const total=diaria*qtd;
+  const prev=document.getElementById('d-preview');
+  if(diaria>0){
+    prev.style.display='block';
+    prev.innerHTML=`${brl(diaria)} × ${qtd} diária${qtd>1?'s':''} = <strong>${brl(total)}</strong>`;
+  } else {
+    prev.style.display='none';
+  }
+}
+
+function aplicarDiarias(){
+  const diaria=parseFloat(document.getElementById('d-diaria').value)||0;
+  const qtd=parseInt(document.getElementById('d-qtd').value)||1;
+  if(!diaria){toast('Informe o valor por dia.',false);return;}
+  const total=diaria*qtd;
+  document.getElementById('f-val').value=total.toFixed(2);
+  document.getElementById('f-diarias').value=qtd;
+  document.getElementById('f-val').style.borderColor='var(--pri)';
+  toast(`${qtd} diária${qtd>1?'s':''} aplicada${qtd>1?'s':''}: ${brl(total)}`);
+}
+
+function limparDiariasHighlight(){
+  document.getElementById('f-val').style.borderColor='';
+  document.getElementById('f-diarias').value='';
+  document.getElementById('d-diaria').value='';
+  document.getElementById('d-qtd').value='1';
+  document.getElementById('d-preview').style.display='none';
+}
+
+// Modal
+function openModal(editing=false){
+  document.getElementById('modal-title').textContent=editing?'Editar Pagamento':'Novo Pagamento';
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal(){
+  document.getElementById('overlay').classList.remove('open');
+  ['f-id','f-proj','f-val','f-venc','f-pgto'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-status').value='pendente';
+  document.getElementById('f-diarias').value='';
+  document.getElementById('d-diaria').value='';
+  document.getElementById('d-qtd').value='1';
+  document.getElementById('d-preview').style.display='none';
+  document.getElementById('f-val').style.borderColor='';
+}
+
+function editPag(id){
+  const p=pags.find(x=>x.id===id); if(!p) return;
+  document.getElementById('f-id').value=p.id;
+  document.getElementById('f-fl').value=p.freelancer_id;
+  document.getElementById('f-proj').value=p.projeto;
+  document.getElementById('f-val').value=p.valor;
+  document.getElementById('f-status').value=p.status;
+  document.getElementById('f-venc').value=p.data_vencimento||'';
+  document.getElementById('f-pgto').value=p.data_pagamento||'';
+  document.getElementById('f-diarias').value=p.diarias||'';
+  if(p.diarias>1){
+    const valDia=Number(p.valor)/Number(p.diarias);
+    document.getElementById('d-diaria').value=valDia.toFixed(2);
+    document.getElementById('d-qtd').value=p.diarias;
+    calcDiarias();
+  }
+  openModal(true);
+}
+
+async function save(){
+  const id=document.getElementById('f-id').value;
+  const diarias=parseInt(document.getElementById('f-diarias').value)||null;
+  const payload={
+    freelancer_id:document.getElementById('f-fl').value,
+    projeto:document.getElementById('f-proj').value.trim(),
+    valor:parseFloat(document.getElementById('f-val').value),
+    status:document.getElementById('f-status').value,
+    data_vencimento:document.getElementById('f-venc').value||null,
+    data_pagamento:document.getElementById('f-pgto').value||null,
+    diarias:diarias,
+  };
+  if(!payload.projeto||!payload.valor){toast('Preencha projeto e valor.',false);return;}
+  const {error}=id
+    ? await sb.from('pagamentos').update(payload).eq('id',id)
+    : await sb.from('pagamentos').insert([payload]);
+  if(error){toast('Erro: '+error.message,false);return;}
+  toast(id?'Pagamento atualizado!':'Pagamento salvo!');
+  closeModal(); await load();
+}
+
+async function markPago(id){
+  const {error}=await sb.from('pagamentos').update({
+    status:'pago',
+    data_pagamento:new Date().toISOString().slice(0,10)
+  }).eq('id',id);
+  if(!error){toast('Marcado como pago! ✓'); await load();}
+  else toast('Erro ao atualizar.',false);
+}
+
+async function delPag(id){
+  if(!confirm('Remover este pagamento?')) return;
+  const {error}=await sb.from('pagamentos').delete().eq('id',id);
+  if(!error){toast('Pagamento removido.'); await load();}
+  else toast('Erro ao remover.',false);
+}
+
+load();
+</script>
+</body>
+</html>
